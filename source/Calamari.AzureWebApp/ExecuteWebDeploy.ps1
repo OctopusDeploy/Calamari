@@ -11,7 +11,7 @@ $SourcePath = Get-ExecutionVariable 'SourcePath'
 $DestinationPath = Get-ExecutionVariable 'DestinationPath'
 $DestinationUserName = Get-ExecutionVariable 'DestinationUserName'
 $DestinationPassword = Get-ExecutionVariable 'DestinationPassword'
-$DestinationUri = Get-ExecutionVariable 'DestinationUri'
+$DestinationUri = [System.Uri]::new((Get-ExecutionVariable 'DestinationUri'))
 $DestinationDeploymentSite = Get-ExecutionVariable 'DestinationDeploymentSite'
 $UseChecksum = (Get-ExecutionVariable 'UseChecksum') -eq 'True'
 $DoNotDelete = (Get-ExecutionVariable 'DoNotDelete') -eq 'True'
@@ -105,7 +105,8 @@ $deploymentOptions.UserAgent = 'OctopusDeploy/1.0'
 # Uses the publish profile's own msdeploySite value (matches classic's WebDeployPublishSettings.DeploymentSite),
 # not a hand-rolled "$SiteName-$SlotName" - Azure's actual slot-site naming convention isn't a plain hyphen join,
 # so building it locally risked targeting the wrong slot's msdeploy.axd endpoint.
-$deploymentOptions.ComputerName = "$DestinationUri/msdeploy.axd?site=$DestinationDeploymentSite"
+$msDeployUri = [System.Uri]::new($DestinationUri, "/msdeploy.axd?site=$DestinationDeploymentSite")
+$deploymentOptions.ComputerName = $msDeployUri.ToString()
 
 # Verified on Windows: add_Trace() binds without error, but Web Deploy raises the Trace event from
 # its own native callback thread, which has no PowerShell Runspace attached - invoking the script
@@ -173,14 +174,22 @@ while ($true)
         Write-Host "Successfully deployed to Azure. $($changeSummary.ObjectsAdded) objects added. $($changeSummary.ObjectsUpdated) objects updated. $($changeSummary.ObjectsDeleted) objects deleted."
         break
     }
-    catch [Microsoft.Web.Deployment.DeploymentDetailedException]
+    catch
     {
-        if ($attempt -ge $maxAttempts)
+        # PowerShell wraps exceptions thrown by .NET method calls in a MethodInvocationException,
+        # so a typed catch on DeploymentDetailedException never matches - unwrap it ourselves.
+        $exception = $_.Exception
+        if ($exception -is [System.Management.Automation.MethodInvocationException] -and $null -ne $exception.InnerException)
+        {
+            $exception = $exception.InnerException
+        }
+
+        if (-not ($exception -is [Microsoft.Web.Deployment.DeploymentDetailedException]) -or $attempt -ge $maxAttempts)
         {
             throw
         }
 
-        Write-Verbose "Retry #$attempt on Azure deploy. Exception: $($_.Exception.Message)"
+        Write-Verbose "Retry #$attempt on Azure deploy. Exception: $($exception.Message)"
         Start-Sleep -Milliseconds $delayMs
         $delayMs = [Math]::Min($delayMs * 2, 30000)
     }
