@@ -114,7 +114,8 @@ namespace Calamari.Tests.Fixtures.Integration.Packages
         {
             var memoryLog = new InMemoryLog();
             var downloader = GetDownloader(memoryLog);
-            
+            RemoveCachedImage($"{new Uri(authFeedUri).Authority}/octopus-echo", "1.1");
+
             var exception = Assert.Throws<CommandException>(() => downloader.DownloadPackage("octopus-echo",
                 new SemanticVersion("1.1"), "docker-feed",
                 new Uri(authFeedUri),
@@ -130,6 +131,29 @@ namespace Calamari.Tests.Fixtures.Integration.Packages
                      .Where(msg => msg.FormattedMessage.Contains("before attempting the download from the external feed again"))
                      .Should()
                      .HaveCount(2);
+        }
+
+        [Test]
+        [RequiresDockerInstalled]
+        public void CachedPackage_WhenRegistryIsUnreachable_UsesLocalImage()
+        {
+            const string unreachableFeedUri = "http://localhost:1";
+            PreCacheImage("alpine", "3.6.5", dockerHubFeedUri, dockerTestUsername, dockerTestPassword);
+            SilentProcessRunner.ExecuteCommand("docker", "tag alpine:3.6.5 localhost:1/alpine:3.6.5", ".", new Dictionary<string, string>(), _ => { }, _ => { });
+
+            try
+            {
+                var log = new InMemoryLog();
+                var pkg = GetDownloader(log).DownloadPackage("alpine", new SemanticVersion("3.6.5"), "docker-feed", new Uri(unreachableFeedUri), null, null, true, 1, TimeSpan.FromSeconds(1));
+
+                pkg.PackageId.Should().Be("alpine");
+                pkg.Hash.Should().NotBeNullOrEmpty();
+                log.MessagesWarnFormatted.Should().Contain(m => m.Contains("Using the docker image 'localhost:1/alpine:3.6.5' already on this machine"));
+            }
+            finally
+            {
+                RemoveCachedImage("localhost:1/alpine", "3.6.5");
+            }
         }
 
         [Test]
