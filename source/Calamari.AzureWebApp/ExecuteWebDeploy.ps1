@@ -1,4 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
+# Required to correctly deploy
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Get-ExecutionVariable([string]$name)
 {
