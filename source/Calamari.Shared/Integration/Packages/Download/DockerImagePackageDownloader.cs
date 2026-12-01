@@ -101,34 +101,41 @@ namespace Calamari.Integration.Packages.Download
 
             try
             {
-                var credentialHelperConfigured = useCredentialHelper && !string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password);
-                if (credentialHelperConfigured)
-                {
-                    strategy.Execute(() => dockerCredentialHelper.SetupCredentialHelper(environmentVariables, feedUri, DockerHubRegistry));
-                }
-
                 try
                 {
-                    strategy.Execute(() => PerformLogin(username, password, feedHost, environmentVariables));
+                    var credentialHelperConfigured = useCredentialHelper && !string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password);
+                    if (credentialHelperConfigured)
+                    {
+                        strategy.Execute(() => dockerCredentialHelper.SetupCredentialHelper(environmentVariables, feedUri, DockerHubRegistry));
+                    }
+
+                    try
+                    {
+                        strategy.Execute(() => PerformLogin(username, password, feedHost, environmentVariables));
+                    }
+                    catch (CommandException) when (credentialHelperConfigured)
+                    {
+                        // Un-retried, so maxDownloadAttempts stays the ceiling on logins against the registry.
+                        log.Verbose("Docker login failed while the credential helper was enabled; retrying without the credential helper.");
+                        dockerCredentialHelper.CleanupCredentialHelper(environmentVariables);
+                        PerformLogin(username, password, feedHost, environmentVariables);
+                    }
+
+                    const string cachedWorkerToolsShortLink = "https://g.octopushq.com/CachedWorkerToolsImages";
+                    var imageNotCachedMessage =
+                        "The docker image '{0}' may not be cached." + " Please note images that have not been cached may take longer to be acquired than expected." + " Your deployment will begin as soon as all images have been pulled." + $" Please see {cachedWorkerToolsShortLink} for more information on cached worker-tools image versions.";
+
+                    if (!IsImageCached(fullImageName))
+                    {
+                        log.InfoFormat(imageNotCachedMessage, fullImageName);
+                    }
+
+                    strategy.Execute(() => PerformPull(fullImageName, environmentVariables));
                 }
-                catch (CommandException) when (credentialHelperConfigured)
+                catch (CommandException ex) when (IsImageAvailableLocally(fullImageName))
                 {
-                    // Un-retried, so maxDownloadAttempts stays the ceiling on logins against the registry.
-                    log.Verbose("Docker login failed while the credential helper was enabled; retrying without the credential helper.");
-                    dockerCredentialHelper.CleanupCredentialHelper(environmentVariables);
-                    PerformLogin(username, password, feedHost, environmentVariables);
+                    log.Warn($"{ex.Message}. Using the docker image '{fullImageName}' already on this machine instead. It may be out of date if the tag has since moved in the registry.");
                 }
-
-                const string cachedWorkerToolsShortLink = "https://g.octopushq.com/CachedWorkerToolsImages";
-                var imageNotCachedMessage =
-                    "The docker image '{0}' may not be cached." + " Please note images that have not been cached may take longer to be acquired than expected." + " Your deployment will begin as soon as all images have been pulled." + $" Please see {cachedWorkerToolsShortLink} for more information on cached worker-tools image versions.";
-
-                if (!IsImageCached(fullImageName))
-                {
-                    log.InfoFormat(imageNotCachedMessage, fullImageName);
-                }
-
-                strategy.Execute(() => PerformPull(fullImageName, environmentVariables));
 
                 var (hash, size) = GetImageDetails(fullImageName);
 
@@ -202,6 +209,12 @@ namespace Calamari.Integration.Packages.Download
             }
 
             return cachedDigests.Intersect(selectedDigests).Any();
+        }
+
+        bool IsImageAvailableLocally(string fullImageName)
+        {
+            var result = SilentProcessRunner.ExecuteCommand("docker", $"image inspect {fullImageName}", ".", environmentVariables, _ => { }, _ => { });
+            return result.ExitCode == 0;
         }
 
         void PerformPull(string fullImageName, Dictionary<string, string> dictionary)
