@@ -69,24 +69,24 @@ namespace Calamari.Tests.Fixtures.FindPackage
 
         CalamariResult FindAndRegisterPackage(string id, string version, string hash, VersionFormat versionFormat = VersionFormat.Semver)
         {
-            return Invoke(Calamari()
-                .Action("find-and-register-package")
-                .Argument("packageId", id)
-                .Argument("packageVersion", version)
-                .Argument("taskId", "ServerTasks-12345")
-                .Argument("packageVersionFormat", versionFormat)
-                .Argument("packageHash", hash));
+            return InvokeInProcess(Calamari()
+                                   .Action("find-and-register-package")
+                                   .Argument("packageId", id)
+                                   .Argument("packageVersion", version)
+                                   .Argument("taskId", "ServerTasks-12345")
+                                   .Argument("packageVersionFormat", versionFormat)
+                                   .Argument("packageHash", hash));
         }
 
         CalamariResult FindAndRegisterPackageExact(string id, string version, string hash, bool exactMatch)
         {
-            return Invoke(Calamari()
-                .Action("find-and-register-package")
-                .Argument("packageId", id)
-                .Argument("packageVersion", version)
-                .Argument("taskId", "ServerTasks-12345")
-                .Argument("packageHash", hash)
-                .Argument("exactMatch", exactMatch));
+            return InvokeInProcess(Calamari()
+                                   .Action("find-and-register-package")
+                                   .Argument("packageId", id)
+                                   .Argument("packageVersion", version)
+                                   .Argument("taskId", "ServerTasks-12345")
+                                   .Argument("packageHash", hash)
+                                   .Argument("exactMatch", exactMatch));
         }
 
         [Test]
@@ -133,11 +133,11 @@ namespace Calamari.Tests.Fixtures.FindPackage
                 File.Copy(acmeWeb.FilePath, destinationFilePath);
 
                 // Don't provide taskId argument
-                var result = Invoke(Calamari()
-                    .Action("find-and-register-package")
-                    .Argument("packageId", packageId)
-                    .Argument("packageVersion", packageVersion)
-                    .Argument("packageHash", acmeWeb.Hash));
+                var result = InvokeInProcess(Calamari()
+                                             .Action("find-and-register-package")
+                                             .Argument("packageId", packageId)
+                                             .Argument("packageVersion", packageVersion)
+                                             .Argument("packageHash", acmeWeb.Hash));
 
                 result.AssertFailure();
                 result.AssertErrorOutput("No task ID was specified. Please pass --taskId YourTaskId");

@@ -685,7 +685,7 @@ namespace Calamari.Tests.Fixtures.PowerShell
                 buildCommand(calamariCommand);
                 calamariCommand.VariablesFileArguments(variablesFile.FilePath, variablesFile.EncryptionKey);
                 
-                return Invoke(calamariCommand);
+                return InvokeInProcess(calamariCommand);
             }
         }
 
