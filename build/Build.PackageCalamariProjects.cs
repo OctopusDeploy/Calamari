@@ -10,6 +10,9 @@ public partial class Build
     List<CalamariPackageMetadata> PackagesToPublish = new();
     List<Project> CalamariProjects = new();
 
+    // We only test on a subset of the published runtimes, so only build .Test projects for those runtimes
+    static readonly HashSet<string> TestedRuntimes = ["win-x64", "linux-x64", "linux-arm64"];
+
     Target GetCalamariFlavourProjectsToPublish =>
         d =>
             d.DependsOn(RestoreSolution)
@@ -35,6 +38,7 @@ public partial class Build
                            //all packages are cross-platform
                            var packages = calamariProjects
                                           .SelectMany(project => GetRuntimeIdentifiers(project)
+                                                          .Where(rid => !project.Name.EndsWith(".Tests") || TestedRuntimes.Contains(rid))
                                                           .Select(rid =>
                                                                   {
                                                                       //we are making the bold assumption all projects only have a single target framework

@@ -8,9 +8,8 @@ public partial class Build
         d =>
             d.Executes(() =>
                        {
-                           //we aren't currently testing on Mac, so skip that
-                           string[] runtimeIdentifiers = ["win-x64","linux-x64","linux-arm","linux-arm64"];
-                           foreach (var runtime in runtimeIdentifiers)
+                           // Only publish for runtimes the CI test configurations actually run on
+                           foreach (var runtime in TestedRuntimes)
                            {
                                var nukeBuildOutputDirectory = KnownPaths.BuildDirectory / "outputs" / runtime / "nukebuild";
                                nukeBuildOutputDirectory.CreateOrCleanDirectory();
