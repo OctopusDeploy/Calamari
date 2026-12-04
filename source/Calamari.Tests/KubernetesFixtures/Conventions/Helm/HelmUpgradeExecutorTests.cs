@@ -131,6 +131,7 @@ namespace Calamari.Tests.KubernetesFixtures.Conventions.Helm
         [TestCase("--atomic", false)]
         [TestCase("--rollback-on-failure", false)]
         [TestCase("--timeout", true)]
+        [TestCase("--wait-for-jobs", true)]
         [TestCase(null, true)]
         public void WhenAdditionalArgsHaveSpecificArg_AndKOSEnabled_ShouldAddWaitOrRespectArg(string arg, bool shouldHaveWaitFlagInCommandArgs)
         {
@@ -163,6 +164,31 @@ namespace Calamari.Tests.KubernetesFixtures.Conventions.Helm
                 // we don't add --wait when we have the wait-equivalent flag
                 commandLineRunner.Received().Execute(Arg.Is<CommandLineInvocation>(i => !i.Arguments.Contains("--wait")));
             }
+        }
+
+        [Test]
+        public void WhenWaitForJobsEnabled_AndKOSEnabled_ShouldAddWaitAndWaitForJobs()
+        {
+            // Arrange
+            var variables = CreateVariables();
+            variables.Set(SpecialVariables.ResourceStatusCheck, bool.TrueString);
+            variables.Set(SpecialVariables.WaitForJobs, bool.TrueString);
+
+            SetupHelmUpgradeMock();
+            SetupHelmGetManifestMock(GetSampleManifest());
+
+            var deployment = CreateRunningDeployment(variables);
+            var executor = CreateExecutor(deployment);
+
+            // Act
+            executor.ExecuteHelmUpgrade(deployment,
+                ReleaseName,
+                RevisionNumber,
+                installCompletedCts,
+                installErrorCts);
+
+            // Assert
+            commandLineRunner.Received().Execute(Arg.Is<CommandLineInvocation>(i => i.Arguments.Split(' ').Count(a => a == "--wait-for-jobs") == 1 && i.Arguments.Split(' ').Count(a => a == "--wait") == 1));
         }
 
         [Test]
