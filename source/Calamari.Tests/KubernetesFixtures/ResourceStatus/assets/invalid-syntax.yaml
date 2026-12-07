@@ -29,6 +29,5 @@ kind: ConfigMap
 metadata:
   name: valid-yaml-test
 data:
-  foo.properties: |
-    
-    bar=baz
+  foo.properties: 
+  bar=baz
