@@ -301,10 +301,10 @@ namespace Calamari.Tests.Fixtures.Deployment
                             encryptionKey =Variables.SaveAsEncryptedExecutionVariables(variablesFile.FilePath);
                         }
 
-                        result = Invoke(Calamari()
-                            .Action("deploy-package")
-                            .Argument("package", nupkgFile.FilePath)
-                            .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
+                        result = InvokeInProcess(Calamari()
+                                                 .Action("deploy-package")
+                                                 .Argument("package", nupkgFile.FilePath)
+                                                 .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
                     }
 
                     result.AssertSuccess();

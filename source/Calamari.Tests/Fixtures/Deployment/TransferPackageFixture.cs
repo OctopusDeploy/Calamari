@@ -129,9 +129,9 @@ namespace Calamari.Tests.Fixtures.Deployment
             {
                 var encryptionKey = variables.SaveAsEncryptedExecutionVariables(variablesFile.FilePath);
 
-                return Invoke(Calamari()
-                    .Action("transfer-package")
-                    .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
+                return InvokeInProcess(Calamari()
+                                       .Action("transfer-package")
+                                       .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
             }
         }
     }

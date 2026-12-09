@@ -39,9 +39,9 @@ namespace Calamari.Tests.Fixtures.PowerShell
             {
                 var encryptionKey = variables.SaveAsEncryptedExecutionVariables(variablesFile);
                 
-                var output = Invoke(Calamari()
-                    .Action("run-script")
-                    .VariablesFileArguments(variablesFile, encryptionKey));
+                var output = InvokeInProcess(Calamari()
+                                             .Action("run-script")
+                                             .VariablesFileArguments(variablesFile, encryptionKey));
 
                 output.AssertSuccess();
                 output.AssertOutput("Hello Bash");

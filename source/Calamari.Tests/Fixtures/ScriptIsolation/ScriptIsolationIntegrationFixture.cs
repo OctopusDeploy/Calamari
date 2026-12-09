@@ -40,8 +40,8 @@ namespace Calamari.Tests.Fixtures.ScriptIsolation
             var invocation1 = context.BuildInvocation(Calamari(), "Process1", mutexName, isolationLevel: "FullIsolation");
             var invocation2 = context.BuildInvocation(Calamari(), "Process2", mutexName, isolationLevel: "FullIsolation");
 
-            var task1 = Task.Run(() => Invoke(invocation1));
-            var task2 = Task.Run(() => Invoke(invocation2));
+            var task1 = Task.Run(() => InvokeInProcess(invocation1));
+            var task2 = Task.Run(() => InvokeInProcess(invocation2));
 
             var results = await Task.WhenAll(task1, task2);
 
@@ -60,8 +60,8 @@ namespace Calamari.Tests.Fixtures.ScriptIsolation
             var invocation1 = context.BuildInvocation(Calamari(), "Process1", mutexName, isolationLevel: "FullIsolation");
             var invocation2 = context.BuildInvocation(Calamari(), "Process2", mutexName, isolationLevel: "NoIsolation");
 
-            var task1 = Task.Run(() => Invoke(invocation1));
-            var task2 = Task.Run(() => Invoke(invocation2));
+            var task1 = Task.Run(() => InvokeInProcess(invocation1));
+            var task2 = Task.Run(() => InvokeInProcess(invocation2));
 
             var results = await Task.WhenAll(task1, task2);
 
@@ -82,8 +82,8 @@ namespace Calamari.Tests.Fixtures.ScriptIsolation
             var invocation1 = context.BuildInvocation(Calamari(), "Process1", mutexName, isolationLevel: "NoIsolation");
             var invocation2 = context.BuildInvocation(Calamari(), "Process2", mutexName, isolationLevel: "NoIsolation");
 
-            var task1 = Task.Run(() => Invoke(invocation1));
-            var task2 = Task.Run(() => Invoke(invocation2));
+            var task1 = Task.Run(() => InvokeInProcess(invocation1));
+            var task2 = Task.Run(() => InvokeInProcess(invocation2));
 
             var results = await Task.WhenAll(task1, task2);
 
