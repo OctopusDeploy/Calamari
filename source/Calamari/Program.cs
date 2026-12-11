@@ -60,7 +60,7 @@ namespace Calamari
             if (container.IsRegisteredWithName<PipelineCommand>(options.Command))
             {
                 try
-                {                
+                {
                     var pipeline = container.ResolveNamed<PipelineCommand>(options.Command);
                     var variables = container.Resolve<IVariables>();
                     pipeline.Execute(container, variables).GetAwaiter().GetResult();
@@ -71,7 +71,6 @@ namespace Calamari
                     return ConsoleFormatter.PrintError(ConsoleLog.Instance, ex);
                 }
             }
-
 
             var commands = container.Resolve<IEnumerable<Meta<Lazy<ICommandWithArgs>, CommandMeta>>>();
 
@@ -106,14 +105,15 @@ namespace Calamari
             builder.RegisterType<Kubectl>().AsSelf().As<IKubectl>().InstancePerLifetimeScope();
             builder.RegisterType<KubectlGet>().As<IKubectlGet>().SingleInstance();
             builder.RegisterType<HelmTemplateValueSourcesParser>().AsSelf().SingleInstance();
+
             if (OperatingSystem.IsWindows())
                 builder.RegisterType<WindowsX509CertificateStore>().As<IWindowsX509CertificateStore>().SingleInstance();
-            else 
+            else
                 builder.RegisterType<NoOpWindowsX509CertificateStore>().As<IWindowsX509CertificateStore>().SingleInstance();
-                
+
             builder.RegisterType<ApiResourceScopeLookup>().As<IApiResourceScopeLookup>().SingleInstance();
             builder.RegisterType<KubernetesManifestNamespaceResolver>().As<IKubernetesManifestNamespaceResolver>().InstancePerLifetimeScope();
-            
+
             builder.RegisterType<KubernetesDiscovererFactory>()
                    .As<IKubernetesDiscovererFactory>()
                    .SingleInstance();
