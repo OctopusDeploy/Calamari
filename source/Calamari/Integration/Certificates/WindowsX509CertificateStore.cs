@@ -1,20 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security;
-using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using Calamari.Common.Features.Processes.NamedLocks;
 using Calamari.Common.Plumbing.Logging;
 using Calamari.Integration.Certificates.WindowsNative;
-using Org.BouncyCastle.Pkcs;
-using Org.BouncyCastle.Security;
 using static Calamari.Integration.Certificates.WindowsNative.WindowsX509Native;
 using Native = Calamari.Integration.Certificates.WindowsNative.WindowsX509Native;
 
@@ -36,11 +30,10 @@ namespace Calamari.Integration.Certificates
         }
 
         // This should only be used in tests
-        public WindowsX509CertificateStore(): this(ConsoleLog.Instance)
+        public WindowsX509CertificateStore() : this(ConsoleLog.Instance)
         {
-            
         }
-        
+
         private static IDisposable AcquireNamedLock()
         {
             return NamedLocks.Acquire(NamedLockName, "Another process is working with the certificate store, please wait...");
@@ -64,8 +57,12 @@ namespace Calamari.Integration.Certificates
 
             return null;
         }
-        
-        public void ImportCertificateToStore(byte[] pfxBytes, string password, StoreLocation storeLocation, string storeName, bool privateKeyExportable)
+
+        public void ImportCertificateToStore(byte[] pfxBytes,
+                                             string password,
+                                             StoreLocation storeLocation,
+                                             string storeName,
+                                             bool privateKeyExportable)
         {
             using (AcquireNamedLock())
             {
@@ -85,7 +82,6 @@ namespace Calamari.Integration.Certificates
                     default:
                         throw new ArgumentOutOfRangeException(nameof(storeLocation), storeLocation, null);
                 }
-
                 ImportPfxToStore(systemStoreLocation, storeName, pfxBytes, password, useUserKeyStore,
                     privateKeyExportable);
             }
@@ -94,7 +90,11 @@ namespace Calamari.Integration.Certificates
         /// <summary>
         /// Import a certificate into a specific user's store 
         /// </summary>
-        public void ImportCertificateToStore(byte[] pfxBytes, string password, string userName, string storeName, bool privateKeyExportable)
+        public void ImportCertificateToStore(byte[] pfxBytes,
+                                             string password,
+                                             string userName,
+                                             string storeName,
+                                             bool privateKeyExportable)
         {
             using (AcquireNamedLock())
             {
@@ -122,8 +122,10 @@ namespace Calamari.Integration.Certificates
             AddPrivateKeyAccessRules(thumbprint, storeLocation, storeName, privateKeyAccessRules);
         }
 
-        public void AddPrivateKeyAccessRules(string thumbprint, StoreLocation storeLocation, string storeName,
-            ICollection<PrivateKeyAccessRule> privateKeyAccessRules)
+        public void AddPrivateKeyAccessRules(string thumbprint,
+                                             StoreLocation storeLocation,
+                                             string storeName,
+                                             ICollection<PrivateKeyAccessRule> privateKeyAccessRules)
         {
             using (AcquireNamedLock())
             {
@@ -193,9 +195,11 @@ namespace Calamari.Integration.Certificates
                             if (storeLocation == StoreLocation.LocalMachine)
                                 acquireContextFlags = acquireContextFlags | CryptAcquireContextFlags.MachineKeySet;
 
-                            var success = Native.CryptAcquireContext(out providerHandle, keyProvInfo.pwszContainerName,
+                            var success = Native.CryptAcquireContext(out providerHandle,
+                                keyProvInfo.pwszContainerName,
                                 keyProvInfo.pwszProvName,
-                                keyProvInfo.dwProvType, acquireContextFlags);
+                                keyProvInfo.dwProvType,
+                                acquireContextFlags);
 
                             if (!success)
                             {
@@ -247,6 +251,29 @@ namespace Calamari.Integration.Certificates
             return names;
         }
 
+        private static readonly IList<string> EnumeratedStoreNames = new List<string>();
+        private static readonly object StoreNamesSyncLock = new object();
+
+        /// <summary>
+        /// call back function used by CertEnumSystemStore
+        ///
+        /// Currently, there is no managed support for enumerating store
+        /// names on a machine. We use the win32 function CertEnumSystemStore()
+        /// to get a list of stores for a given context.
+        ///
+        /// Each time this callback is called, we add the passed store name
+        /// to the list of stores
+        /// </summary>
+        internal static bool CertEnumSystemStoreCallBack(string storeName,
+                                                         uint dwFlagsNotUsed,
+                                                         IntPtr notUsed1,
+                                                         IntPtr notUsed2,
+                                                         IntPtr notUsed3)
+        {
+            EnumeratedStoreNames.Add(storeName);
+            return true;
+        }
+
         SafeCertContextHandle ImportPfxToStore(CertificateSystemStoreLocation storeLocation, string storeName, byte[] pfxBytes, string password,
             bool useUserKeyStore, bool privateKeyExportable)
         {
@@ -283,26 +310,6 @@ namespace Calamari.Integration.Certificates
 
             return certificates.First();
         }
-
-        private static readonly IList<string> EnumeratedStoreNames = new List<string>();
-        private static readonly object StoreNamesSyncLock = new object();
-
-        /// <summary>
-        /// call back function used by CertEnumSystemStore
-        ///
-        /// Currently, there is no managed support for enumerating store
-        /// names on a machine. We use the win32 function CertEnumSystemStore()
-        /// to get a list of stores for a given context.
-        ///
-        /// Each time this callback is called, we add the passed store name
-        /// to the list of stores
-        /// </summary>
-        internal static bool CertEnumSystemStoreCallBack(string storeName, uint dwFlagsNotUsed, IntPtr notUsed1, IntPtr notUsed2, IntPtr notUsed3)
-        {
-            EnumeratedStoreNames.Add(storeName);
-            return true;
-        }
-
         void AddCertificateToStore(CertificateSystemStoreLocation storeLocation, string storeName, SafeCertContextHandle certificate)
         {
             try
@@ -356,11 +363,10 @@ namespace Calamari.Integration.Certificates
                     if (memoryStore.IsInvalid)
                         throw new CryptographicException(Marshal.GetLastWin32Error());
 
-                    var certificatesToImport = GetCertificatesToImport(pfxBytes, password);
+                    var certificateThumbprints = LoadCertificateThumbprints(pfxBytes, password);
 
-                    foreach (var certificate in certificatesToImport)
+                    foreach (var thumbprint in certificateThumbprints)
                     {
-                        var thumbprint = CalculateThumbprint(certificate);
                         // Marshal PFX bytes into native data structure
                         var thumbprintData = new CryptoData
                         {
@@ -394,48 +400,39 @@ namespace Calamari.Integration.Certificates
                 Marshal.FreeHGlobal(pfxData.pbData);
             }
         }
-
-        static IList<Org.BouncyCastle.X509.X509Certificate> GetCertificatesToImport(byte[] pfxBytes, string? password)
+        
+        static IEnumerable<byte[]> LoadCertificateThumbprints(byte[] pfxBytes, string? password)
         {
-            using (var memoryStream = new MemoryStream(pfxBytes))
+            // load the cert collection
+            var certCollection = X509CertificateLoader.LoadPkcs12Collection(pfxBytes, password, X509KeyStorageFlags.EphemeralKeySet);
+
+            if (certCollection.Count == 0)
+                throw new Exception("No certificates were found in PFX");
+            
+            // find the private key cert
+            var privateKeyCert = certCollection.FirstOrDefault(cert => cert.HasPrivateKey);
+            
+            //no private key, just return the first certificate's hash
+            if (privateKeyCert is null)
             {
-                // The latest version of BouncyCastle fails if the cert doesn't require a key, but we pass an empty array key.
-                // Will issue a PR to make this configurable at least in a way that doesn't require writing environment variables.
-                Environment.SetEnvironmentVariable(Org.BouncyCastle.Pkcs.Pkcs12Store.IgnoreUselessPasswordProperty, "true");
-                var pkcs12Store = new Pkcs12StoreBuilder().Build();
-                pkcs12Store.Load(memoryStream, password?.ToCharArray() ?? "".ToCharArray());
-
-                if (pkcs12Store.Count < 1)
-                    throw new Exception("No certificates were found in PFX");
-
-                var aliases = pkcs12Store.Aliases.Cast<string>().ToList();
-
-                // Find the first bag which contains a private-key
-                var keyAlias = aliases.FirstOrDefault(alias => pkcs12Store.IsKeyEntry(alias));
-
-                if (keyAlias != null)
-                {
-                    return pkcs12Store.GetCertificateChain(keyAlias).Select(x => x.Certificate).ToList();
-
-                }
-
-                return new List<Org.BouncyCastle.X509.X509Certificate>
-                {
-                    pkcs12Store.GetCertificate(aliases.First()).Certificate
-                };
+                yield return certCollection.First().GetCertHash(HashAlgorithmName.SHA1);
+            }
+            
+            //otherwise, follow the private key cert chain and return all the certs thumbprints in the chain
+            for (var cert = privateKeyCert; cert is not null && !IsSelfSigned(cert); cert = certCollection.FirstOrDefault(c =>  cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData)))
+            {
+                yield return cert.GetCertHash(HashAlgorithmName.SHA1);
             }
         }
+        
+        //this certificate is self-signed if the subject name & issuer name are the same
+        static bool IsSelfSigned(X509Certificate2 certificate)
+            => certificate.SubjectName.RawData.SequenceEqual(certificate.IssuerName.RawData);
 
         static bool IsSelfSigned(SafeCertContextHandle certificate)
         {
             var certificateInfo = (CERT_INFO)Marshal.PtrToStructure(certificate.CertificateContext.pCertInfo, typeof(CERT_INFO));
             return CertCompareCertificateName(CertificateEncodingType.Pkcs7OrX509AsnEncoding, ref certificateInfo.Subject, ref certificateInfo.Issuer);
-        }
-
-        static byte[] CalculateThumbprint(Org.BouncyCastle.X509.X509Certificate certificate)
-        {
-            var der = certificate.GetEncoded();
-            return DigestUtilities.CalculateDigest("SHA1", der);
         }
     }
 }
