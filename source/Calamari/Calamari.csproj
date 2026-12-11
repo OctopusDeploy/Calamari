@@ -56,5 +56,14 @@
     <EmbeddedResource Include="AiAgent\ClaudeCodeBehaviour\DefaultContext\**\*.md" />
   </ItemGroup>
   
+  <ItemGroup>
+    <PackageReference Condition="'$(RuntimeIdentifier)' == 'win-x64'" Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <DefineConstants Condition="'$(RuntimeIdentifier)' == 'win-x64'">$(DefineConstants);USE_BOUNCYCASTLE;</DefineConstants>
+  </PropertyGroup>
+
+
   <Import Project="$(MSBuildProjectDirectory)/../IncludeDotNetScript.targets"/>
 </Project>
