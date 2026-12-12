@@ -50,10 +50,10 @@ namespace Calamari.Tests.Fixtures.Deployment
             {
                 var encryptionKey = Variables.SaveAsEncryptedExecutionVariables(variablesFile.FilePath);
 
-                return Invoke(Calamari()
-                    .Action("deploy-package")
-                    .Argument("package", packageName)
-                    .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
+                return InvokeInProcess(Calamari()
+                                       .Action("deploy-package")
+                                       .Argument("package", packageName)
+                                       .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
             }
         }
     }

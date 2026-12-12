@@ -210,7 +210,7 @@ namespace Calamari.Tests.Fixtures.PackageDownload
                 .Argument("feedType", FeedType.NuGet);
                 // Don't provide taskId argument
 
-            var result = Invoke(calamari);
+            var result = InvokeInProcess(calamari);
 
             result.AssertFailure();
             result.AssertErrorOutput("No task ID was specified. Please pass --taskId YourTaskId");
@@ -654,7 +654,7 @@ namespace Calamari.Tests.Fixtures.PackageDownload
             if (forcePackageDownload)
                 calamari.Flag("forcePackageDownload");
 
-            return Invoke(calamari);
+            return InvokeInProcess(calamari);
         }
 
         static void AssertPackageHashMatchesExpected(CalamariResult result, string expectedHash)

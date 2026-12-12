@@ -31,20 +31,7 @@ namespace Calamari.Tests.Helpers
 
         protected CommandLine Calamari()
         {
-            var folder = Path.GetDirectoryName(typeof(Program).Assembly.FullLocalPath());
-            var calamariFullPath = Path.Combine(folder, "Calamari.Tests.dll");
-
-            if (!File.Exists(calamariFullPath))
-                throw new Exception($"Could not find Calamari test wrapper at {calamariFullPath}");
-            
-            return new CommandLine(calamariFullPath).UseDotnet().OutputToLog(false);
-        }
-
-        protected CommandLine OctoDiff()
-        {
-            var octoDiffExe = OctoDiffCommandLineRunner.FindOctoDiffExecutable();
-
-            return new CommandLine(octoDiffExe);
+            return new CommandLine("calamari");
         }
 
         protected CalamariResult InvokeInProcess(CommandLine command, IVariables variables = null)
@@ -61,7 +48,7 @@ namespace Calamari.Tests.Helpers
                 exitCode = ConsoleFormatter.PrintError(Log, ex);
             }
 
-            variables = variables ?? new CalamariVariables();
+            variables ??= new CalamariVariables();
             var capture = new CaptureCommandInvocationOutputSink();
             var sco = new SplitCommandInvocationOutputSink(new ServiceMessageCommandInvocationOutputSink(variables), capture);
 
@@ -74,12 +61,12 @@ namespace Calamari.Tests.Helpers
             return new CalamariResult(exitCode, capture);
         }
 
-        protected CalamariResult Invoke(CommandLine command, IVariables variables = null, ILog log = null)
-        {
-            var runner = new TestCommandLineRunner(log ?? ConsoleLog.Instance, variables ?? new CalamariVariables());
-            var result = runner.Execute(command.Build());
-            return new CalamariResult(result.ExitCode, runner.Output);
-        }
+        // protected CalamariResult Invoke(CommandLine command, IVariables variables = null, ILog log = null)
+        // {
+        //     var runner = new TestCommandLineRunner(log ?? ConsoleLog.Instance, variables ?? new CalamariVariables());
+        //     var result = runner.Execute(command.Build());
+        //     return new CalamariResult(result.ExitCode, runner.Output);
+        // }
 
         protected string GetFixtureResource(params string[] paths)
         {
@@ -129,7 +116,7 @@ namespace Calamari.Tests.Helpers
 
                 cmdBase = (additionalParameters ?? new Dictionary<string, string>()).Aggregate(cmdBase, (cmd, param) => cmd.Argument(param.Key, param.Value));
 
-                var output = Invoke(cmdBase, variables);
+                var output = InvokeInProcess(cmdBase, variables);
 
                 return (output, variables);
             }

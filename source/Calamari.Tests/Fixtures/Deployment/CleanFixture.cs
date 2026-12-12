@@ -104,10 +104,10 @@ namespace Calamari.Tests.Fixtures.Deployment
 
         CalamariResult Clean(string retentionPolicySet, int? days, int? releases)
         {
-            return Invoke(Calamari()
-                .Action("clean")
-                .Argument("retentionPolicySet", retentionPolicySet)
-                .Argument(days.HasValue ? "days" : "releases", days.HasValue ? days.ToString() : releases.ToString()));
+            return InvokeInProcess(Calamari()
+                                   .Action("clean")
+                                   .Argument("retentionPolicySet", retentionPolicySet)
+                                   .Argument(days.HasValue ? "days" : "releases", days.HasValue ? days.ToString() : releases.ToString()));
         }
     }
 }

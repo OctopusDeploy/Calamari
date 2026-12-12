@@ -159,7 +159,7 @@ namespace Calamari.Tests.Fixtures.PackageDownload
                 calamari.Argument("feedPassword", feedPassword);
             
             
-            return Invoke(calamari);
+            return InvokeInProcess(calamari);
         }
     }
 }

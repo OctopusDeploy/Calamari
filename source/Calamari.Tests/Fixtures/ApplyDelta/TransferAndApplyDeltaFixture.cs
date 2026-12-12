@@ -104,20 +104,20 @@ namespace Calamari.Tests.Fixtures.ApplyDelta
             {
                 var encryptionKey = variables.SaveAsEncryptedExecutionVariables(variablesFile.FilePath);
 
-                return Invoke(Calamari()
-                    .Action("transfer-package")
-                    .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
+                return InvokeInProcess(Calamari()
+                                       .Action("transfer-package")
+                                       .VariablesFileArguments(variablesFile.FilePath, encryptionKey));
             }
         }
 
         CalamariResult ApplyDelta(string basisFile, string fileHash, string deltaFile, string newFile)
         {
-            return Invoke(Calamari()
-                .Action("apply-delta")
-                .Argument("basisFileName", basisFile)
-                .Argument("fileHash", fileHash)
-                .Argument("deltaFileName", deltaFile)
-                .Argument("newFileName", newFile));
+            return InvokeInProcess(Calamari()
+                                   .Action("apply-delta")
+                                   .Argument("basisFileName", basisFile)
+                                   .Argument("fileHash", fileHash)
+                                   .Argument("deltaFileName", deltaFile)
+                                   .Argument("newFileName", newFile));
         }
     }
 }

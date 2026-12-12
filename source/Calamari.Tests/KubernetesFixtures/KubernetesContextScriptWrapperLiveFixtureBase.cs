@@ -171,7 +171,7 @@ public abstract class KubernetesContextScriptWrapperLiveFixtureBase : CalamariFi
             calamariCommand.Argument("package", packagePath);
         }
 
-        return Invoke(calamariCommand, variables, Log);
+        return InvokeInProcess(calamariCommand, variables);
     }
 
     void WriteLogMessagesToTestOutput()

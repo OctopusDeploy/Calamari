@@ -61,22 +61,22 @@ namespace Calamari.Tests.Fixtures.FindPackage
 
         CalamariResult FindPackages(string id, string version, string hash, VersionFormat versionFormat = VersionFormat.Semver)
         {
-            return Invoke(Calamari()
-                .Action("find-package")
-                .Argument("packageId", id)
-                .Argument("packageVersion", version)
-                .Argument("packageVersionFormat", versionFormat)
-                .Argument("packageHash", hash));
+            return InvokeInProcess(Calamari()
+                                   .Action("find-package")
+                                   .Argument("packageId", id)
+                                   .Argument("packageVersion", version)
+                                   .Argument("packageVersionFormat", versionFormat)
+                                   .Argument("packageHash", hash));
         }
 
         CalamariResult FindPackagesExact(string id, string version, string hash, bool exactMatch)
         {
-            return Invoke(Calamari()
-                .Action("find-package")
-                .Argument("packageId", id)
-                .Argument("packageVersion", version)
-                .Argument("packageHash", hash)
-                .Argument("exactMatch", exactMatch));
+            return InvokeInProcess(Calamari()
+                                   .Action("find-package")
+                                   .Argument("packageId", id)
+                                   .Argument("packageVersion", version)
+                                   .Argument("packageHash", hash)
+                                   .Argument("exactMatch", exactMatch));
         }
 
         [Test]

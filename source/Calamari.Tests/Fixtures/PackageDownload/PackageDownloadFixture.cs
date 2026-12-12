@@ -510,7 +510,7 @@ namespace Calamari.Tests.Fixtures.PackageDownload
             if (forcePackageDownload)
                 calamari.Flag("forcePackageDownload");
 
-            return Invoke(calamari);
+            return InvokeInProcess(calamari);
         }
 
         static void AssertPackageHashMatchesExpected(CalamariResult result, string expectedHash)
