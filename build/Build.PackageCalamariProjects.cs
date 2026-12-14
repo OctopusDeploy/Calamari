@@ -56,21 +56,21 @@ public partial class Build
                            }
                        });
 
-    // Target BuildCalamariProjects =>
-    //     d =>
-    //         d.DependsOn(GetCalamariFlavourProjectsToPublish)
-    //          .Executes(() =>
-    //                    {
-    //                        // Build the solution once without a RID. Per-RID self-contained
-    //                        // compilation happens in the publish step.
-    //                        DotNetBuild(s =>
-    //                                        s.SetProjectFile(Solution)
-    //                                         .SetConfiguration(Configuration)
-    //                                         .SetVersion(NugetVersion.Value)
-    //                                         .SetInformationalVersion(OctoVersionInfo.Value?.InformationalVersion)
-    //                                         .SetVerbosity(BuildVerbosity)
-    //                                         .EnableNoRestore());
-    //                    });
+    Target BuildCalamariProjects =>
+        d =>
+            d.DependsOn(GetCalamariFlavourProjectsToPublish)
+             .Executes(() =>
+                       {
+                           // Build the solution once without a RID. Per-RID self-contained
+                           // compilation happens in the publish step.
+                           DotNetBuild(s =>
+                                           s.SetProjectFile(Solution)
+                                            .SetConfiguration(Configuration)
+                                            .SetVersion(NugetVersion.Value)
+                                            .SetInformationalVersion(OctoVersionInfo.Value?.InformationalVersion)
+                                            .SetVerbosity(BuildVerbosity)
+                                            .EnableNoRestore());
+                       });
 
     Target PublishCalamariProjects =>
         d =>
@@ -79,22 +79,29 @@ public partial class Build
                        {
                            var outputPaths = new ConcurrentBag<AbsolutePath?>();
 
+                           //just do them all in sequence
+                           foreach (var package in PackagesToPublish)
+                           {
+                               var outputPath = await PublishPackageAsync(package);
+                               outputPaths.Add(outputPath);
+                           }
+
                            // Parallel across RIDs, sequential within each RID.
                            // --no-restore prevents project.assets.json contention.
                            // Sequential within RID avoids Unzip post-build target contention.
-                           Log.Information("Publishing projects...");
-                           var ridTasks = PackagesToPublish
-                                          .GroupBy(p => p.Architecture)
-                                          .Select(async ridGroup =>
-                                                  {
-                                                      foreach (var package in ridGroup)
-                                                      {
-                                                          var outputPath = await PublishPackageAsync(package);
-                                                          outputPaths.Add(outputPath);
-                                                      }
-                                                  });
-
-                           await Task.WhenAll(ridTasks);
+                           // Log.Information("Publishing projects...");
+                           // var ridTasks = PackagesToPublish
+                           //                .GroupBy(p => p.Architecture)
+                           //                .Select(async ridGroup =>
+                           //                        {
+                           //                            foreach (var package in ridGroup)
+                           //                            {
+                           //                                var outputPath = await PublishPackageAsync(package);
+                           //                                outputPaths.Add(outputPath);
+                           //                            }
+                           //                        });
+                           //
+                           // await Task.WhenAll(ridTasks);
 
                            // Publish the standalone docker-credential-octopus (a single self-contained,
                            // trimmed binary) and drop it straight into Calamari's folder. Its name is unique,
