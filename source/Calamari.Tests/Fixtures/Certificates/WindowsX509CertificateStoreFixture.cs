@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.Threading;
@@ -306,6 +307,23 @@ namespace Calamari.Tests.Fixtures.Certificates
             var thumbprints = WindowsX509CertificateStore.LoadCertificateThumbprints(pfx, "password");
 
             CollectionAssert.AreEqual(new[] { leaf.Thumbprint, intermediate.Thumbprint, root.Thumbprint }, thumbprints.Select(Convert.ToHexString));
+        }
+
+        [Test]
+        public void LoadCertificateThumbprintsAcceptsHighIterationCount()
+        {
+            using var key = RSA.Create(2048);
+            using var certificate = CreateCertificate("CN=Iterations", key, "CN=Iterations", key);
+
+            var contents = new Pkcs12SafeContents();
+            contents.AddCertificate(certificate);
+            var builder = new Pkcs12Builder();
+            builder.AddSafeContentsUnencrypted(contents);
+            builder.SealWithMac("password", HashAlgorithmName.SHA256, 1_000_000);
+
+            var thumbprints = WindowsX509CertificateStore.LoadCertificateThumbprints(builder.Encode(), "password");
+
+            Assert.AreEqual(1, thumbprints.Count());
         }
 
         static X509Certificate2 CreateCertificate(string subject, RSA subjectKey, string issuer, RSA issuerKey)

@@ -423,10 +423,18 @@ namespace Calamari.Integration.Certificates
             }
         }
 
+        // The PFX is imported natively, so don't reject files the native import accepts
+        static readonly Pkcs12LoaderLimits Pkcs12Limits = new()
+        {
+            MacIterationLimit = null,
+            IndividualKdfIterationLimit = null,
+            TotalKdfIterationLimit = null
+        };
+
         internal static IEnumerable<byte[]> LoadCertificateThumbprints(byte[] pfxBytes, string? password)
         {
             // load the cert collection
-            var certCollection = X509CertificateLoader.LoadPkcs12Collection(pfxBytes, password, X509KeyStorageFlags.EphemeralKeySet);
+            var certCollection = X509CertificateLoader.LoadPkcs12Collection(pfxBytes, password, X509KeyStorageFlags.EphemeralKeySet, Pkcs12Limits);
 
             if (certCollection.Count == 0)
                 throw new Exception("No certificates were found in PFX");
