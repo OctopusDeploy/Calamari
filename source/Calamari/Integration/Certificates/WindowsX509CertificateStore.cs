@@ -435,7 +435,19 @@ namespace Calamari.Integration.Certificates
         {
             // load the cert collection
             var certCollection = X509CertificateLoader.LoadPkcs12Collection(pfxBytes, password, X509KeyStorageFlags.EphemeralKeySet, Pkcs12Limits);
+            try
+            {
+                return GetChainThumbprints(certCollection);
+            }
+            finally
+            {
+                foreach (var certificate in certCollection)
+                    certificate.Dispose();
+            }
+        }
 
+        static IEnumerable<byte[]> GetChainThumbprints(X509Certificate2Collection certCollection)
+        {
             if (certCollection.Count == 0)
                 throw new Exception("No certificates were found in PFX");
 
