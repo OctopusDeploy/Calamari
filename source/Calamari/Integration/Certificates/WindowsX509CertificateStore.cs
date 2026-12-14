@@ -423,7 +423,7 @@ namespace Calamari.Integration.Certificates
             }
         }
 
-        static IEnumerable<byte[]> LoadCertificateThumbprints(byte[] pfxBytes, string? password)
+        internal static IEnumerable<byte[]> LoadCertificateThumbprints(byte[] pfxBytes, string? password)
         {
             // load the cert collection
             var certCollection = X509CertificateLoader.LoadPkcs12Collection(pfxBytes, password, X509KeyStorageFlags.EphemeralKeySet);
@@ -439,24 +439,28 @@ namespace Calamari.Integration.Certificates
             {
                 return [certCollection.First().GetCertHash(HashAlgorithmName.SHA1)];
             }
-            
-            var thumbprints = new List<byte[]>
-            {
-                privateKeyCert.GetCertHash(HashAlgorithmName.SHA1)
-            };
-            
-            //otherwise, follow the private key cert chain and return all the certs thumbprints in the chain
-            var cert = privateKeyCert;
-            while (cert is not null && !IsSelfSigned(cert))
-            {
-                cert = certCollection.FirstOrDefault(c => cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData));
-                if (cert is not null)
-                {
-                   thumbprints.Add(cert.GetCertHash(HashAlgorithmName.SHA1)); 
-                }
-            }
 
-            return thumbprints;
+            return BuildChain(privateKeyCert, certCollection);
+        }
+
+        // Chain built only from the PFX's certificates, ignoring trust, validity and revocation
+        static List<byte[]> BuildChain(X509Certificate2 certificate, X509Certificate2Collection certificates)
+        {
+            using var chain = new X509Chain();
+            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            chain.ChainPolicy.CustomTrustStore.AddRange(certificates.Where(IsSelfSigned).ToArray());
+            chain.ChainPolicy.ExtraStore.AddRange(certificates);
+            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+            chain.ChainPolicy.DisableCertificateDownloads = true;
+            chain.ChainPolicy.VerificationFlags = X509VerificationFlags.AllFlags;
+            chain.Build(certificate);
+
+            var pfxThumbprints = certificates.Select(c => c.Thumbprint).ToHashSet();
+            return chain.ChainElements
+                        .Select(e => e.Certificate)
+                        .Where(c => pfxThumbprints.Contains(c.Thumbprint))
+                        .Select(c => c.GetCertHash(HashAlgorithmName.SHA1))
+                        .ToList();
         }
 
         static bool IsSelfSigned(X509Certificate2 certificate)
