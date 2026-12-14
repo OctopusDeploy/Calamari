@@ -68,8 +68,7 @@ public partial class Build
                                             .SetConfiguration(Configuration)
                                             .SetVersion(NugetVersion.Value)
                                             .SetInformationalVersion(OctoVersionInfo.Value?.InformationalVersion)
-                                            .SetVerbosity(BuildVerbosity)
-                                            .EnableNoRestore());
+                                            .SetVerbosity(BuildVerbosity));
                        });
 
     Target PublishCalamariProjects =>
