@@ -82,7 +82,12 @@ namespace Calamari.Integration.Certificates
                     default:
                         throw new ArgumentOutOfRangeException(nameof(storeLocation), storeLocation, null);
                 }
-                ImportPfxToStore(systemStoreLocation, storeName, pfxBytes, password, useUserKeyStore,
+
+                ImportPfxToStore(systemStoreLocation,
+                    storeName,
+                    pfxBytes,
+                    password,
+                    useUserKeyStore,
                     privateKeyExportable);
             }
         }
@@ -99,18 +104,22 @@ namespace Calamari.Integration.Certificates
             using (AcquireNamedLock())
             {
                 var account = new NTAccount(userName);
-                var sid = (SecurityIdentifier) account.Translate(typeof(SecurityIdentifier));
+                var sid = (SecurityIdentifier)account.Translate(typeof(SecurityIdentifier));
                 var userStoreName = sid + "\\" + storeName;
 
                 // Note we use the machine key-store. There is no way to store the private-key in 
                 // another user's key-store.  
-                var certificate = ImportPfxToStore(CertificateSystemStoreLocation.Users, userStoreName, pfxBytes,
-                    password, false, privateKeyExportable);
+                var certificate = ImportPfxToStore(CertificateSystemStoreLocation.Users,
+                    userStoreName,
+                    pfxBytes,
+                    password,
+                    false,
+                    privateKeyExportable);
 
                 if (certificate.HasPrivateKey())
                 {
                     // Because we have to store the private-key in the machine key-store, we must grant the user access to it
-                    var keySecurity = new[] {new PrivateKeyAccessRule(account.Value, PrivateKeyAccess.FullControl)};
+                    var keySecurity = new[] { new PrivateKeyAccessRule(account.Value, PrivateKeyAccess.FullControl) };
                     CryptoKeySecurityAccessRules.AddPrivateKeyAccessRules(keySecurity, certificate);
                 }
             }
@@ -274,8 +283,12 @@ namespace Calamari.Integration.Certificates
             return true;
         }
 
-        SafeCertContextHandle ImportPfxToStore(CertificateSystemStoreLocation storeLocation, string storeName, byte[] pfxBytes, string password,
-            bool useUserKeyStore, bool privateKeyExportable)
+        SafeCertContextHandle ImportPfxToStore(CertificateSystemStoreLocation storeLocation,
+                                               string storeName,
+                                               byte[] pfxBytes,
+                                               string password,
+                                               bool useUserKeyStore,
+                                               bool privateKeyExportable)
         {
             var pfxImportFlags = useUserKeyStore
                 ? PfxImportFlags.CRYPT_USER_KEYSET
@@ -310,22 +323,28 @@ namespace Calamari.Integration.Certificates
 
             return certificates.First();
         }
+
         void AddCertificateToStore(CertificateSystemStoreLocation storeLocation, string storeName, SafeCertContextHandle certificate)
         {
             try
             {
-                using (var store = CertOpenStore(CertStoreProviders.CERT_STORE_PROV_SYSTEM, IntPtr.Zero, IntPtr.Zero,
-                    storeLocation, storeName))
+                using (var store = CertOpenStore(CertStoreProviders.CERT_STORE_PROV_SYSTEM,
+                           IntPtr.Zero,
+                           IntPtr.Zero,
+                           storeLocation,
+                           storeName))
                 {
                     var subjectName = CertificatePal.GetSubjectName(certificate);
-                    
+
                     var storeContext = IntPtr.Zero;
-                    if (!CertAddCertificateContextToStore(store, certificate,
-                        AddCertificateDisposition.CERT_STORE_ADD_NEW, ref storeContext))
+                    if (!CertAddCertificateContextToStore(store,
+                            certificate,
+                            AddCertificateDisposition.CERT_STORE_ADD_NEW,
+                            ref storeContext))
                     {
                         var error = Marshal.GetLastWin32Error();
 
-                        if (error == (int) CapiErrorCode.CRYPT_E_EXISTS)
+                        if (error == (int)CapiErrorCode.CRYPT_E_EXISTS)
                         {
                             log.Info($"Certificate '{subjectName}' already exists in store '{storeName}'.");
                             return;
@@ -378,7 +397,10 @@ namespace Calamari.Integration.Certificates
 
                         var certificateHandle = CertFindCertificateInStore(memoryStore,
                             CertificateEncodingType.Pkcs7OrX509AsnEncoding,
-                            IntPtr.Zero, CertificateFindType.Sha1Hash, ref thumbprintData, IntPtr.Zero);
+                            IntPtr.Zero,
+                            CertificateFindType.Sha1Hash,
+                            ref thumbprintData,
+                            IntPtr.Zero);
 
                         if (certificateHandle == null || certificateHandle.IsInvalid)
                             throw new Exception("Could not find certificate");
@@ -400,7 +422,7 @@ namespace Calamari.Integration.Certificates
                 Marshal.FreeHGlobal(pfxData.pbData);
             }
         }
-        
+
         static IEnumerable<byte[]> LoadCertificateThumbprints(byte[] pfxBytes, string? password)
         {
             // load the cert collection
@@ -408,22 +430,37 @@ namespace Calamari.Integration.Certificates
 
             if (certCollection.Count == 0)
                 throw new Exception("No certificates were found in PFX");
-            
+
             // find the private key cert
             var privateKeyCert = certCollection.FirstOrDefault(cert => cert.HasPrivateKey);
-            
+
             //no private key, just return the first certificate's hash
             if (privateKeyCert is null)
             {
-                yield return certCollection.First().GetCertHash(HashAlgorithmName.SHA1);
+                return [certCollection.First().GetCertHash(HashAlgorithmName.SHA1)];
             }
             
-            //otherwise, follow the private key cert chain and return all the certs thumbprints in the chain
-            for (var cert = privateKeyCert; cert is not null; cert = certCollection.FirstOrDefault(c =>  cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData)))
+            var thumbprints = new List<byte[]>
             {
-                yield return cert.GetCertHash(HashAlgorithmName.SHA1);
+                privateKeyCert.GetCertHash(HashAlgorithmName.SHA1)
+            };
+            
+            //otherwise, follow the private key cert chain and return all the certs thumbprints in the chain
+            var cert = privateKeyCert;
+            while (cert is not null && !IsSelfSigned(cert))
+            {
+                cert = certCollection.FirstOrDefault(c => cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData));
+                if (cert is not null)
+                {
+                   thumbprints.Add(cert.GetCertHash(HashAlgorithmName.SHA1)); 
+                }
             }
+
+            return thumbprints;
         }
+
+        static bool IsSelfSigned(X509Certificate2 certificate)
+            => certificate.IssuerName.RawData.SequenceEqual(certificate.SubjectName.RawData);
 
         static bool IsSelfSigned(SafeCertContextHandle certificate)
         {
