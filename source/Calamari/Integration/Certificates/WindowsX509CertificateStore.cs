@@ -419,15 +419,11 @@ namespace Calamari.Integration.Certificates
             }
             
             //otherwise, follow the private key cert chain and return all the certs thumbprints in the chain
-            for (var cert = privateKeyCert; cert is not null && !IsSelfSigned(cert); cert = certCollection.FirstOrDefault(c =>  cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData)))
+            for (var cert = privateKeyCert; cert is not null; cert = certCollection.FirstOrDefault(c =>  cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData)))
             {
                 yield return cert.GetCertHash(HashAlgorithmName.SHA1);
             }
         }
-        
-        //this certificate is self-signed if the subject name & issuer name are the same
-        static bool IsSelfSigned(X509Certificate2 certificate)
-            => certificate.SubjectName.RawData.SequenceEqual(certificate.IssuerName.RawData);
 
         static bool IsSelfSigned(SafeCertContextHandle certificate)
         {
