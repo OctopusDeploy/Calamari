@@ -423,7 +423,7 @@ namespace Calamari.Integration.Certificates
             }
         }
 
-        static IEnumerable<byte[]> LoadCertificateThumbprints(byte[] pfxBytes, string? password)
+        internal static IEnumerable<byte[]> LoadCertificateThumbprints(byte[] pfxBytes, string? password)
         {
             // load the cert collection
             var certCollection = X509CertificateLoader.LoadPkcs12Collection(pfxBytes, password, X509KeyStorageFlags.EphemeralKeySet);
@@ -446,14 +446,16 @@ namespace Calamari.Integration.Certificates
             };
             
             //otherwise, follow the private key cert chain and return all the certs thumbprints in the chain
+            var seen = new HashSet<string> { privateKeyCert.Thumbprint };
             var cert = privateKeyCert;
-            while (cert is not null && !IsSelfSigned(cert))
+            while (!IsSelfSigned(cert))
             {
-                cert = certCollection.FirstOrDefault(c => cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData));
-                if (cert is not null)
-                {
-                   thumbprints.Add(cert.GetCertHash(HashAlgorithmName.SHA1)); 
-                }
+                var issuer = certCollection.FirstOrDefault(c => cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData));
+                if (issuer is null || !seen.Add(issuer.Thumbprint))
+                    break;
+
+                thumbprints.Add(issuer.GetCertHash(HashAlgorithmName.SHA1));
+                cert = issuer;
             }
 
             return thumbprints;

@@ -5,9 +5,11 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.Threading;
+using System.Threading.Tasks;
 using Calamari.Integration.Certificates;
 using Calamari.Testing.Helpers;
 using Calamari.Tests.Helpers.Certificates;
@@ -263,6 +265,36 @@ namespace Calamari.Tests.Fixtures.Certificates
             sampleCertificate.EnsureCertificateNotInStore(storeName, storeLocation);
 
             RemoveChainCertificatesFromStore(rootAuthorityStore, intermediateAuthorityStore, rootAuthorityThumbprint, intermediateAuthorityThumbprint);
+        }
+
+        [Test]
+        public void LoadCertificateThumbprintsTerminatesOnIssuerCycle()
+        {
+            using var keyA = RSA.Create(2048);
+            using var keyB = RSA.Create(2048);
+            using var leafKey = RSA.Create(2048);
+
+            using var caA = CreateCertificate("CN=Cycle A", keyA, "CN=Cycle B", keyB);
+            using var caB = CreateCertificate("CN=Cycle B", keyB, "CN=Cycle A", keyA);
+            using var leaf = CreateCertificate("CN=Cycle Leaf", leafKey, "CN=Cycle A", keyA);
+            using var leafWithKey = leaf.CopyWithPrivateKey(leafKey);
+
+            var pfx = new X509Certificate2Collection { leafWithKey, caA, caB }.Export(X509ContentType.Pfx, "password");
+
+            var task = Task.Run(() => WindowsX509CertificateStore.LoadCertificateThumbprints(pfx, "password").ToList());
+
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(10)), "Chain walk did not terminate");
+            Assert.AreEqual(3, task.Result.Count);
+        }
+
+        static X509Certificate2 CreateCertificate(string subject, RSA subjectKey, string issuer, RSA issuerKey)
+        {
+            return new CertificateRequest(subject, subjectKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+                .Create(new X500DistinguishedName(issuer),
+                        X509SignatureGenerator.CreateForRSA(issuerKey, RSASignaturePadding.Pkcs1),
+                        DateTimeOffset.UtcNow.AddDays(-1),
+                        DateTimeOffset.UtcNow.AddYears(1),
+                        RandomNumberGenerator.GetBytes(16));
         }
 
         void RemoveChainCertificatesFromStore(X509Store rootAuthorityStore, X509Store intermediateAuthorityStore, string rootAuthorityThumbprint, string intermediateAuthorityThumbprint)
