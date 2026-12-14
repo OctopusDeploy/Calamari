@@ -287,9 +287,34 @@ namespace Calamari.Tests.Fixtures.Certificates
             Assert.AreEqual(3, task.Result.Count);
         }
 
+        [Test]
+        public void LoadCertificateThumbprintsMatchesIssuerByKeyIdentifier()
+        {
+            using var rootKey = RSA.Create(2048);
+            using var otherKey = RSA.Create(2048);
+            using var intermediateKey = RSA.Create(2048);
+            using var leafKey = RSA.Create(2048);
+
+            using var root = CreateCertificate("CN=Root", rootKey, "CN=Root", rootKey);
+            using var otherIntermediate = CreateCertificate("CN=Intermediate", otherKey, "CN=Root", rootKey);
+            using var intermediate = CreateCertificate("CN=Intermediate", intermediateKey, "CN=Root", rootKey);
+            using var leaf = CreateCertificate("CN=Leaf", leafKey, "CN=Intermediate", intermediateKey);
+            using var leafWithKey = leaf.CopyWithPrivateKey(leafKey);
+
+            var pfx = new X509Certificate2Collection { leafWithKey, otherIntermediate, intermediate, root }.Export(X509ContentType.Pfx, "password");
+
+            var thumbprints = WindowsX509CertificateStore.LoadCertificateThumbprints(pfx, "password");
+
+            CollectionAssert.AreEqual(new[] { leaf.Thumbprint, intermediate.Thumbprint, root.Thumbprint }, thumbprints.Select(Convert.ToHexString));
+        }
+
         static X509Certificate2 CreateCertificate(string subject, RSA subjectKey, string issuer, RSA issuerKey)
         {
-            return new CertificateRequest(subject, subjectKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+            var request = new CertificateRequest(subject, subjectKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+            request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromSubjectKeyIdentifier(new X509SubjectKeyIdentifierExtension(new PublicKey(issuerKey), false)));
+
+            return request
                 .Create(new X500DistinguishedName(issuer),
                         X509SignatureGenerator.CreateForRSA(issuerKey, RSASignaturePadding.Pkcs1),
                         DateTimeOffset.UtcNow.AddDays(-1),

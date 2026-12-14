@@ -450,7 +450,7 @@ namespace Calamari.Integration.Certificates
             var cert = privateKeyCert;
             while (!IsSelfSigned(cert))
             {
-                var issuer = certCollection.FirstOrDefault(c => cert.IssuerName.RawData.SequenceEqual(c.SubjectName.RawData));
+                var issuer = certCollection.FirstOrDefault(c => IsIssuedBy(cert, c));
                 if (issuer is null || !seen.Add(issuer.Thumbprint))
                     break;
 
@@ -463,6 +463,16 @@ namespace Calamari.Integration.Certificates
 
         static bool IsSelfSigned(X509Certificate2 certificate)
             => certificate.IssuerName.RawData.SequenceEqual(certificate.SubjectName.RawData);
+
+        static bool IsIssuedBy(X509Certificate2 certificate, X509Certificate2 issuer)
+        {
+            var authorityKeyId = certificate.Extensions.OfType<X509AuthorityKeyIdentifierExtension>().FirstOrDefault()?.KeyIdentifier;
+            var subjectKeyId = issuer.Extensions.OfType<X509SubjectKeyIdentifierExtension>().FirstOrDefault()?.SubjectKeyIdentifierBytes;
+            if (authorityKeyId is { } aki && subjectKeyId is { } ski)
+                return aki.Span.SequenceEqual(ski.Span);
+
+            return certificate.IssuerName.RawData.SequenceEqual(issuer.SubjectName.RawData);
+        }
 
         static bool IsSelfSigned(SafeCertContextHandle certificate)
         {
