@@ -326,6 +326,22 @@ namespace Calamari.Tests.Fixtures.Certificates
             Assert.AreEqual(1, thumbprints.Count());
         }
 
+        [Test]
+        public void LoadCertificateThumbprintsWithoutPrivateKeyReturnsLeaf()
+        {
+            using var rootKey = RSA.Create(2048);
+            using var leafKey = RSA.Create(2048);
+
+            using var root = CreateCertificate("CN=Root", rootKey, "CN=Root", rootKey);
+            using var leaf = CreateCertificate("CN=Leaf", leafKey, "CN=Root", rootKey);
+
+            var pfx = new X509Certificate2Collection { root, leaf }.Export(X509ContentType.Pfx, "password");
+
+            var thumbprints = WindowsX509CertificateStore.LoadCertificateThumbprints(pfx, "password");
+
+            CollectionAssert.AreEqual(new[] { leaf.Thumbprint }, thumbprints.Select(Convert.ToHexString));
+        }
+
         static X509Certificate2 CreateCertificate(string subject, RSA subjectKey, string issuer, RSA issuerKey)
         {
             var request = new CertificateRequest(subject, subjectKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

@@ -454,10 +454,11 @@ namespace Calamari.Integration.Certificates
             // find the private key cert
             var privateKeyCert = certCollection.FirstOrDefault(cert => cert.HasPrivateKey);
 
-            //no private key, just return the first certificate's hash
+            //no private key, return the leaf certificate's hash
             if (privateKeyCert is null)
             {
-                return [certCollection.First().GetCertHash(HashAlgorithmName.SHA1)];
+                var leaf = certCollection.MaxBy(c => BuildChain(c, certCollection).Count)!;
+                return [leaf.GetCertHash(HashAlgorithmName.SHA1)];
             }
 
             return BuildChain(privateKeyCert, certCollection);
