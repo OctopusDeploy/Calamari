@@ -14,7 +14,7 @@ using static Calamari.Integration.Certificates.WindowsNative.WindowsX509Native;
 
 namespace Calamari.Integration.Certificates
 {
-       [Flags]
+    [Flags]
     public enum CryptoKeyRights
     {
         ReadData = 1,
