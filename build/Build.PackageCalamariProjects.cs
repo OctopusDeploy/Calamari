@@ -56,24 +56,25 @@ public partial class Build
                            }
                        });
 
-    Target BuildCalamariProjects =>
-        d =>
-            d.DependsOn(GetCalamariFlavourProjectsToPublish)
-             .Executes(() =>
-                       {
-                           // Build the solution once without a RID. Per-RID self-contained
-                           // compilation happens in the publish step.
-                           DotNetBuild(s =>
-                                           s.SetProjectFile(Solution)
-                                            .SetConfiguration(Configuration)
-                                            .SetVersion(NugetVersion.Value)
-                                            .SetInformationalVersion(OctoVersionInfo.Value?.InformationalVersion)
-                                            .SetVerbosity(BuildVerbosity));
-                       });
+    // Target BuildCalamariProjects =>
+    //     d =>
+    //         d.DependsOn(GetCalamariFlavourProjectsToPublish)
+    //          .Executes(() =>
+    //                    {
+    //                        // Build the solution once without a RID. Per-RID self-contained
+    //                        // compilation happens in the publish step.
+    //                        DotNetBuild(s =>
+    //                                        s.SetProjectFile(Solution)
+    //                                         .SetConfiguration(Configuration)
+    //                                         .SetVersion(NugetVersion.Value)
+    //                                         .SetInformationalVersion(OctoVersionInfo.Value?.InformationalVersion)
+    //                                         .SetVerbosity(BuildVerbosity)
+    //                                         .EnableNoRestore());
+    //                    });
 
     Target PublishCalamariProjects =>
         d =>
-            d.DependsOn(BuildCalamariProjects)
+            d.DependsOn(GetCalamariFlavourProjectsToPublish)
              .Executes(async () =>
                        {
                            var outputPaths = new ConcurrentBag<AbsolutePath?>();
@@ -158,7 +159,6 @@ public partial class Build
                                               .SetVersion(NugetVersion.Value)
                                               .SetInformationalVersion(OctoVersionInfo.Value?.InformationalVersion)
                                               .SetVerbosity(BuildVerbosity)
-                                              .EnableNoRestore()
                                               .EnableSelfContained()
                                               .SetOutput(outputDirectory)));
 
