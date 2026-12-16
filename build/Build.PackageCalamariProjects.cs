@@ -42,7 +42,7 @@ public partial class Build
                                                           .Select(rid =>
                                                                   {
                                                                       //we are making the bold assumption all projects only have a single target framework
-                                                                      var framework = project.GetTargetFrameworks()?.Single() ?? Frameworks.Net100;
+                                                                      var framework = project.GetTargetFrameworks()?.Single() ?? Frameworks.Net110;
                                                                       return new CalamariPackageMetadata(project, framework, rid);
                                                                   }))
                                           .ToList();
@@ -113,7 +113,7 @@ public partial class Build
                                DotNetPublish(s => s
                                                   .SetConfiguration(Configuration)
                                                   .SetProject(helperProject)
-                                                  .SetFramework(Frameworks.Net100)
+                                                  .SetFramework(Frameworks.Net110)
                                                   .SetRuntime(rid)
                                                   .SetVersion(NugetVersion.Value)
                                                   .SetInformationalVersion(OctoVersionInfo.Value?.InformationalVersion)
